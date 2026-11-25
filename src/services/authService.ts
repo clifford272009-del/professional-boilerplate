@@ -31,19 +31,27 @@ interface AuthResponse {
 export class AuthService {
 
     /**
-     * Login user and generate JWT token
+- Login user and generate JWT token
      */
     static async login(input: LoginInput): Promise<AuthResponse> {
         const { email, password } = input;
 
         const user = await userRepository.findOne({
             where: { email },
-            select: ['id', 'email', 'name', 'password', 'isActive'],
+            select: ['id', 'email', 'name', 'password', 'isVerified', 'isActive'],
         });
 
         if (!user) {
             logger.warn('Login attempt with non-existent email', { email });
             throw new UnauthorizedError('Invalid email or password');
+        }
+
+        // Check if email is verified
+        if (!user.isVerified) {
+            logger.warn('Login attempt for unverified account', { email });
+            throw new UnauthorizedError(
+                'Please verify your email address before logging in. Check your inbox for the verification link.'
+            );
         }
 
         if (!user.isActive) {
@@ -62,7 +70,7 @@ export class AuthService {
         }
 
         const tokenPayload: TokenPayload = {
-            userId: user.id,
+           userId: String(user.id),
             email: user.email,
         };
 
@@ -82,7 +90,7 @@ export class AuthService {
         return {
             token,
             user: {
-                id: user.id,
+                id: String(user.id),
                 email: user.email,
                 name: user.name,
             },
@@ -90,7 +98,7 @@ export class AuthService {
     }
 
     /**
-     * Verify JWT token
+- Verify JWT token
      */
     static async verifyToken(token: string): Promise<TokenPayload> {
         try {
@@ -128,13 +136,13 @@ export class AuthService {
     }
 
     /**
-     * Get user from JWT token
+- Get user from JWT token
      */
     static async getUserFromToken(token: string): Promise<User> {
         const decoded = await this.verifyToken(token);
 
         const user = await userRepository.findOne({
-            where: { id: decoded.userId },
+            where: { id: Number(decoded.userId) },
             select: [
                 'id',
                 'email',

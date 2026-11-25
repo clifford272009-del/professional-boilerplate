@@ -4,10 +4,12 @@ import { validate } from '../middleware/validate';
 import { loginSchema } from '../dto/auth.dto';
 import { asyncHandler } from '../utils/asyncHandler';
 import { authMiddleware } from '../middleware/auth';
-
+import { verificationRoutes } from './verificationRoutes';
 
 export const authRoutes = Router();
 
+// Mount verification routes
+authRoutes.use('/', verificationRoutes);
 
 // POST /api/auth/login - Public endpoint
 authRoutes.post(
@@ -15,7 +17,6 @@ authRoutes.post(
    validate(loginSchema),
    asyncHandler(AuthController.login)
 );
-
 
 // GET /api/auth/me - Protected endpoint (requires token)
 authRoutes.get(

@@ -46,3 +46,18 @@ export class UnauthorizedError extends AppError {
         super(message, 401, 'UNAUTHORIZED');
     }
 }
+
+export class InternalError extends AppError {
+    constructor(message: string = 'Internal server error') {
+        super(message, 500, 'INTERNAL_ERROR');
+    }
+}
+
+export class BadRequestError extends AppError {
+    public readonly details: any;
+
+    constructor(message: string, details?: any) {
+        super(message, 400, 'BAD_REQUEST');
+        this.details = details;
+    }
+}

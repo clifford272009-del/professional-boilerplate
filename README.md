@@ -110,3 +110,41 @@ I would also create an authorization middleware that checks the user's role befo
 For example, only admins would be allowed to delete users or manage the system, while regular users would only have permission to access their own information.
 
 This would make the application more secure by ensuring that users can only perform actions allowed by their roles.
+# Authentication Module Documentation
+
+## Project Description
+
+This authentication module in `professional-boilerplate` handles user registration, email verification, login, and password recovery for a Node.js/TypeScript API backed by MySQL. It enforces email verification (`isVerified = 1`) prior to login, issues JSON Web Tokens (JWT) for authenticated sessions, and manages single-use or expiring tokens for email verification and password reset flows.
+
+---
+
+## Complete Authentication Flow
+
+### 1. User Registration (`POST /api/auth/register`)
+* Accepts user registration details (`name`, `email`, `password`, `age`, etc.).
+* Validates request inputs and checks if an account with the provided `email` already exists.
+* Hashes the password before persisting the user in the `users` table, defaulting `isVerified` to `0` and `isActive` to `1`.
+* Generates a `verificationToken` with `verificationTokenExpiry` and dispatches a verification email via `emailService.ts`.
+
+### 2. Email Verification (`GET /api/auth/verify-email?token=...`)
+* Reads `token` from the query parameters.
+* Validates the token and its expiration via `VerificationService.verifyEmail`.
+* Updates the user record to `isVerified = 1` and clears `verificationToken` and `verificationTokenExpiry` (`NULL`) once verified.
+
+### 3. User Login (`POST /api/auth/login`)
+* Accepts `email` and `password` in the JSON request body.
+* Checks user existence, password validity, and verification status (`isVerified = 1`) in `AuthService.login`.
+* Blocks unverified accounts (`isVerified = 0`) with a `401 UNAUTHORIZED` error prompting email verification.
+* Returns `200 OK` with a signed JWT `token` and `user` object upon successful authentication.
+
+### 4. Password Reset (`POST /api/auth/forgot-password` & `POST /api/auth/reset-password`)
+* **Forgot Password:** Generates `resetPasswordToken` and `resetPasswordExpiry` for a registered email and sends a reset email.
+* **Reset Password:** Validates `token` and `newPassword`, verifies token validity and expiration, updates the user password, and clears `resetPasswordToken` and `resetPasswordExpiry`.
+
+---
+
+## How to Test with Ethereal (View Emails)
+
+1. Start the API server in your terminal (for example, on port `3001`):
+   ```powershell
+   $env:PORT=3001; npm run dev

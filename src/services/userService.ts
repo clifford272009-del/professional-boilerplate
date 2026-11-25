@@ -1,3 +1,4 @@
+
 import { AppDataSource } from '../config/data-source';
 import { User } from '../entities/User';
 import { NotFoundError, ConflictError } from '../utils/errors';
@@ -30,7 +31,7 @@ export class UserService {
 
   static async findById(id: string): Promise<User> {
     const user = await userRepository.findOne({
-      where: { id },
+      where: { id: Number(id) },
       select: ['id', 'name', 'email', 'createdAt', 'updatedAt'],
     });
 
@@ -73,7 +74,7 @@ export class UserService {
   }
 
   static async update(id: string, data: Partial<User>): Promise<User> {
-    const user = await userRepository.findOne({ where: { id } });
+    const user = await userRepository.findOne({ where: { id: Number(id) } });
 
     if (!user) {
       throw new NotFoundError('User', id);
@@ -108,7 +109,7 @@ export class UserService {
   }
 
   static async delete(id: string): Promise<void> {
-    const user = await userRepository.findOne({ where: { id } });
+    const user = await userRepository.findOne({ where: { id: Number(id) } });
 
     if (!user) {
       throw new NotFoundError('User', id);
