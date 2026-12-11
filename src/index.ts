@@ -1,13 +1,14 @@
+
 import 'reflect-metadata';
 import express from 'express';
+import cors from 'cors';
 import { AppDataSource } from './config/data-source';
-
-// Kung wala kay explicit export nga `logger` gikan sa utils/logger, o kung `createLogger` naa didto:
+import { seedUsers } from './utils/seedUsers';
 import { createLogger } from './utils/logger';
 
-// I-adjust ang import path sa imong middleware ug routes kon asa gyud sila dapit nahimutang
 import { userRoutes } from './routes/userRoutes';
 import { authRoutes } from './routes/authRoutes';
+import { taskRoutes } from './routes/taskRoutes';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler';
 
 const logger = createLogger('Server');
@@ -17,31 +18,41 @@ const PORT = env.PORT || 3000;
 
 app.set('trust proxy', 1);
 
+// CORS Middleware
+app.use(cors({
+    origin: 'http://localhost:4200',
+    credentials: true,
+}));
+
 // Parsing Middlewares
 app.use(express.json({ limit: '10kb' }));
 app.use(express.urlencoded({ extended: true }));
 
-// Health Check Route (Diretso na diri, wala na magkinahanglan og healthRoutes file)
+// Health Check Route
 app.get('/health', (req, res) => {
-    res.status(200).json({ 
-        status: 'OK', 
-        database: AppDataSource.isInitialized ? 'connected' : 'disconnected' 
+    res.status(200).json({
+        status: 'OK',
+        database: AppDataSource.isInitialized ? 'connected' : 'disconnected'
     });
 });
 
 // Register API Routes
 app.use('/api/auth', authRoutes);
 app.use('/api/users', userRoutes);
+app.use('/api/tasks', taskRoutes);
 
 // Error Handlers
 app.use(notFoundHandler);
 app.use(errorHandler);
 
-// Initialize Database and Start Server
+// Initialize Database, Seed Default Accounts, and Start Server
 AppDataSource.initialize()
-    .then(() => {
+    .then(async () => {
         logger.info('Data Source has been initialized successfully.');
-        
+
+        await seedUsers();
+        logger.info('Default user and admin accounts seeded.');
+
         app.listen(PORT, () => {
             logger.info(`Server is running on port ${PORT}`);
         });

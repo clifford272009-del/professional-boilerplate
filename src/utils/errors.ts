@@ -47,6 +47,12 @@ export class UnauthorizedError extends AppError {
     }
 }
 
+export class ForbiddenError extends AppError {
+    constructor(message: string = 'Forbidden') {
+        super(message, 403, 'FORBIDDEN');
+    }
+}
+
 export class InternalError extends AppError {
     constructor(message: string = 'Internal server error') {
         super(message, 500, 'INTERNAL_ERROR');

@@ -13,7 +13,27 @@ interface FindAllOptions {
   order: 'ASC' | 'DESC';
 }
 
-const ALLOWED_SORT_FIELDS = new Set(['id', 'name', 'email', 'createdAt', 'updatedAt']);
+interface CreateUserInput {
+  name: string;
+  email: string;
+  password: string;
+}
+
+interface UpdateUserInput {
+  name?: string;
+  email?: string;
+  age?: number;
+  isActive?: boolean;
+  role?: 'USER' | 'ADMIN';
+}
+
+const ALLOWED_SORT_FIELDS = new Set([
+  'id',
+  'name',
+  'email',
+  'createdAt',
+  'updatedAt',
+]);
 
 export class UserService {
   static async findAll(options: FindAllOptions): Promise<[User[], number]> {
@@ -22,7 +42,16 @@ export class UserService {
     const safeSort = ALLOWED_SORT_FIELDS.has(sort) ? sort : 'createdAt';
 
     return userRepository.findAndCount({
-      select: ['id', 'name', 'email', 'createdAt', 'updatedAt'],
+      select: [
+        'id',
+        'name',
+        'email',
+        'role',
+        'isActive',
+        'isVerified',
+        'createdAt',
+        'updatedAt',
+      ],
       order: { [safeSort]: order },
       skip,
       take: limit,
@@ -32,7 +61,17 @@ export class UserService {
   static async findById(id: string): Promise<User> {
     const user = await userRepository.findOne({
       where: { id: Number(id) },
-      select: ['id', 'name', 'email', 'createdAt', 'updatedAt'],
+      select: [
+        'id',
+        'name',
+        'email',
+        'role',
+        'isActive',
+        'isVerified',
+        'age',
+        'createdAt',
+        'updatedAt',
+      ],
     });
 
     if (!user) {
@@ -42,11 +81,8 @@ export class UserService {
     return user;
   }
 
-  static async create(data: {
-    name: string;
-    email: string;
-    password: string;
-  }): Promise<User> {
+  // Admin-created users are automatically verified and active.
+  static async create(data: CreateUserInput): Promise<User> {
     const normalizedEmail = data.email.trim().toLowerCase();
 
     const existing = await userRepository.findOne({
@@ -60,32 +96,61 @@ export class UserService {
     const hashedPassword = await bcrypt.hash(data.password, 10);
 
     const user = userRepository.create({
-      ...data,
+      name: data.name.trim(),
       email: normalizedEmail,
       password: hashedPassword,
+      role: 'USER',
+      isVerified: true,
+      isActive: true,
     });
 
     const savedUser = await userRepository.save(user);
-    const { password: _password, ...safeUser } = savedUser as User & {
-      password?: string;
-    };
 
-    return safeUser as User;
+    return this.findById(String(savedUser.id));
   }
 
-  static async update(id: string, data: Partial<User>): Promise<User> {
-    const user = await userRepository.findOne({ where: { id: Number(id) } });
+  static async update(
+    id: string,
+    data: UpdateUserInput
+  ): Promise<User> {
+    const user = await userRepository.findOne({
+      where: { id: Number(id) },
+    });
 
     if (!user) {
       throw new NotFoundError('User', id);
     }
 
-    const updateData: Partial<User> = { ...data };
-    delete (updateData as { password?: string }).password;
+    // Prevent ADMIN accounts from being disabled.
+    if (user.role === 'ADMIN' && data.isActive === false) {
+      throw new ConflictError('Admin accounts cannot be disabled');
+    }
 
-    if (updateData.email) {
-      const normalizedEmail = updateData.email.trim().toLowerCase();
-      updateData.email = normalizedEmail;
+    const updateData: UpdateUserInput = {};
+
+    if (data.name !== undefined) {
+      updateData.name = data.name.trim();
+    }
+
+    if (data.age !== undefined) {
+      updateData.age = data.age;
+    }
+
+    if (data.isActive !== undefined) {
+      updateData.isActive = data.isActive;
+    }
+
+    if (data.role !== undefined) {
+      updateData.role = data.role;
+
+      // Automatically activate an account when switched to ADMIN.
+      if (data.role === 'ADMIN') {
+        updateData.isActive = true;
+      }
+    }
+
+    if (data.email !== undefined) {
+      const normalizedEmail = data.email.trim().toLowerCase();
 
       if (normalizedEmail !== user.email) {
         const existing = await userRepository.findOne({
@@ -96,23 +161,28 @@ export class UserService {
           throw new ConflictError('A user with this email already exists');
         }
       }
+
+      updateData.email = normalizedEmail;
     }
 
     Object.assign(user, updateData);
 
-    const updatedUser = await userRepository.save(user);
-    const { password: _password, ...safeUser } = updatedUser as User & {
-      password?: string;
-    };
+    await userRepository.save(user);
 
-    return safeUser as User;
+    return this.findById(id);
   }
 
   static async delete(id: string): Promise<void> {
-    const user = await userRepository.findOne({ where: { id: Number(id) } });
+    const user = await userRepository.findOne({
+      where: { id: Number(id) },
+    });
 
     if (!user) {
       throw new NotFoundError('User', id);
+    }
+
+    if (user.role === 'ADMIN') {
+      throw new ConflictError('Admin accounts cannot be deleted');
     }
 
     await userRepository.remove(user);

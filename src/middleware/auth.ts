@@ -1,78 +1,97 @@
+
 import { Request, Response, NextFunction } from 'express';
 import { AuthService } from '../services/authService';
-import { UnauthorizedError } from '../utils/errors';
+import { UnauthorizedError, ForbiddenError } from '../utils/errors';
 import { createLogger } from '../utils/logger';
 
 const logger = createLogger('AuthMiddleware');
 
 // Extend Express Request type to include user
 declare global {
-   namespace Express {
-       interface Request {
-           user?: {
-               userId: string;
-               email: string;
-           };
-       }
-   }
+  namespace Express {
+    interface Request {
+      user?: {
+        userId: string;
+        email: string;
+        role: 'USER' | 'ADMIN';
+      };
+    }
+  }
 }
 
 /**
  * Authentication middleware
- * Extracts and validates JWT token from Authorization header
+ * Validates JWT and loads current user information from database
  */
 export const authMiddleware = async (
-   req: Request,
-   res: Response,
-   next: NextFunction
+  req: Request,
+  res: Response,
+  next: NextFunction
 ) => {
-   try {
-       // 1. Extract token from Authorization header
-       const authHeader = req.headers.authorization;
+  try {
+    const authHeader = req.headers.authorization;
 
-       if (!authHeader) {
-           throw new UnauthorizedError('No token provided');
-       }
+    if (!authHeader || !authHeader.startsWith('Bearer ')) {
+      throw new UnauthorizedError('No valid authorization token provided');
+    }
 
-       // 2. Check format: "Bearer <token>"
-       if (!authHeader.startsWith('Bearer ')) {
-           throw new UnauthorizedError('Invalid token format. Use: Bearer <token>');
-       }
+    const token = authHeader.split(' ')[1];
 
-       // 3. Extract token
-       const token = authHeader.split(' ')[1];
+    if (!token) {
+      throw new UnauthorizedError('No token provided');
+    }
 
-       if (!token) {
-           throw new UnauthorizedError('No token provided');
-       }
+    // Load the current user and role from the database
+    const currentUser = await AuthService.getUserFromToken(token);
 
-       // 4. Verify token
-       const decoded = await AuthService.verifyToken(token);
+    if (!currentUser || !currentUser.id || !currentUser.email) {
+      throw new UnauthorizedError('Invalid user token');
+    }
 
-       if (!decoded?.userId || !decoded?.email) {
-           throw new UnauthorizedError('Invalid token payload');
-       }
+    if (currentUser.role !== 'USER' && currentUser.role !== 'ADMIN') {
+      throw new UnauthorizedError('Invalid user role');
+    }
 
-       // 5. Attach user data to request
-       req.user = {
-           userId: String(decoded.userId),
-           email: decoded.email,
-       };
+    req.user = {
+      userId: String(currentUser.id),
+      email: currentUser.email,
+      role: currentUser.role,
+    };
 
-       logger.debug('Token validated', { userId: req.user.userId });
+    logger.debug('Token validated', {
+      userId: req.user.userId,
+      role: req.user.role,
+    });
 
-       // 6. Continue to next middleware/route
-       next();
-   } catch (error) {
-       if (error instanceof UnauthorizedError) {
-           logger.warn('Authentication failed', {
-               path: req.path,
-               error: error.message,
-           });
-           next(error);
-       } else {
-           logger.error('Auth middleware error', { error });
-           next(new UnauthorizedError('Authentication failed'));
-       }
-   }
+    next();
+  } catch (error) {
+    logger.warn('Authentication failed', {
+      path: req.path,
+      error: error instanceof Error ? error.message : error,
+    });
+
+    if (error instanceof UnauthorizedError) {
+      next(error);
+    } else {
+      next(new UnauthorizedError('Authentication failed'));
+    }
+  }
+};
+
+/**
+ * Role authorization middleware
+ * Restricts routes to specified roles
+ */
+export const requireRole = (...allowedRoles: Array<'USER' | 'ADMIN'>) => {
+  return (req: Request, res: Response, next: NextFunction) => {
+    if (!req.user) {
+      return next(new UnauthorizedError('Authentication required'));
+    }
+
+    if (!allowedRoles.includes(req.user.role)) {
+      return next(new ForbiddenError('You do not have permission to access this resource'));
+    }
+
+    next();
+  };
 };

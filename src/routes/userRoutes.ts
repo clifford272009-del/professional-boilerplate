@@ -1,16 +1,48 @@
+
 import { Router } from 'express';
 import { UserController } from '../controllers/userController';
-import { authMiddleware } from '../middleware/auth'; // O kung asa man nahimutang ang imong auth middleware file
+import { authMiddleware, requireRole } from '../middleware/auth';
 
 const router = Router();
 
-// Ang GET /api/users kinahanglan na karon og valid Bearer Token
-router.get('/', authMiddleware, UserController.getAll);
+// ADMIN ONLY: View all users
+router.get(
+  '/',
+  authMiddleware,
+  requireRole('ADMIN'),
+  UserController.getAll
+);
 
-// Ang GET /api/users/:id kinahanglan pud og token
-router.get('/:id', authMiddleware, UserController.getById);
+// ADMIN ONLY: View a specific user
+router.get(
+  '/:id',
+  authMiddleware,
+  requireRole('ADMIN'),
+  UserController.getById
+);
 
-// Ang pag-create (POST /api/users) pwede ra walay token (kung para ra sa registration)
-router.post('/', UserController.create);
+// ADMIN ONLY: Create user
+router.post(
+  '/',
+  authMiddleware,
+  requireRole('ADMIN'),
+  UserController.create
+);
+
+// ADMIN ONLY: Update user (including enable/disable)
+router.patch(
+  '/:id',
+  authMiddleware,
+  requireRole('ADMIN'),
+  UserController.update
+);
+
+// ADMIN ONLY: Delete user
+router.delete(
+  '/:id',
+  authMiddleware,
+  requireRole('ADMIN'),
+  UserController.delete
+);
 
 export const userRoutes = router;

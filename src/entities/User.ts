@@ -1,73 +1,70 @@
-import {
-   Entity,
-   PrimaryGeneratedColumn,
-   Column,
-   CreateDateColumn,
-   UpdateDateColumn,
-   Index
-} from 'typeorm';
 
+import {
+  Entity,
+  PrimaryGeneratedColumn,
+  Column,
+  CreateDateColumn,
+  UpdateDateColumn,
+  Index,
+  OneToMany,
+} from 'typeorm';
+import { Task } from './Task';
 
 @Entity('users')
 @Index(['email'], { unique: true })
 @Index(['verificationToken'], { unique: true })
 @Index(['resetPasswordToken'], { unique: true })
 export class User {
-   @PrimaryGeneratedColumn()
-   id: number;
+  @PrimaryGeneratedColumn()
+  id: number;
 
+  @Column({ length: 100 })
+  name: string;
 
-   @Column({ length: 100 })
-   name: string;
+  @Column({ length: 100, unique: true })
+  email: string;
 
+  @Column({ length: 255, select: false })
+  password: string;
 
-   @Column({ length: 100, unique: true })
-   email: string;
+  @Column({ type: 'varchar', length: 20, default: 'USER' })
+  role: 'USER' | 'ADMIN';
 
+  @Column({ default: true })
+  isActive: boolean;
 
-   @Column({ length: 255, select: false })
-   password: string;
+  // === EMAIL VERIFICATION FIELDS ===
 
+  @Column({ default: false })
+  isVerified: boolean;
 
-   @Column({ default: true })
-   isActive: boolean;
+  @Column({ type: 'varchar', length: 255, nullable: true, select: false })
+  verificationToken: string | null;
 
+  @Column({ type: 'datetime', nullable: true })
+  verificationTokenExpiry: Date | null;
 
-   // === EMAIL VERIFICATION FIELDS ===
-  
-   @Column({ default: false })
-   isVerified: boolean;
+  // === PASSWORD RESET FIELDS ===
 
+  @Column({ type: 'varchar', length: 255, nullable: true, select: false })
+  resetPasswordToken: string | null;
 
-   @Column({ type: 'varchar', length: 255, nullable: true, select: false })
-   verificationToken: string | null;
+  @Column({ type: 'datetime', nullable: true })
+  resetPasswordExpiry: Date | null;
 
+  // === EXISTING FIELDS ===
 
-   @Column({ type: 'datetime', nullable: true })
-   verificationTokenExpiry: Date | null;
+  @Column({ type: 'int', nullable: true })
+  age: number;
 
+  // === TASK RELATIONSHIP ===
 
-   // === PASSWORD RESET FIELDS ===
-  
-   @Column({ type: 'varchar', length: 255, nullable: true, select: false })
-   resetPasswordToken: string | null;
+  @OneToMany(() => Task, (task) => task.user)
+  tasks: Task[];
 
+  @CreateDateColumn()
+  createdAt: Date;
 
-   @Column({ type: 'datetime', nullable: true })
-   resetPasswordExpiry: Date | null;
-
-
-   // === EXISTING FIELDS ===
-
-
-   @Column({ type: 'int', nullable: true })
-   age: number;
-
-
-   @CreateDateColumn()
-   createdAt: Date;
-
-
-   @UpdateDateColumn()
-   updatedAt: Date;
+  @UpdateDateColumn()
+  updatedAt: Date;
 }
